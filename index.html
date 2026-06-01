@@ -1058,6 +1058,7 @@
       background: linear-gradient(90deg, var(--accent), var(--accent2));
       -webkit-background-clip: text; -webkit-text-fill-color: transparent;
       background-clip: text;
+      display: flex; align-items: center; gap: 8px;
     }
     .modal-close {
       width: 32px; height: 32px; border-radius: 9px;
@@ -1263,6 +1264,29 @@
     .action-btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #000; border-color: transparent; }
     .action-btn.primary:hover { opacity: 0.9; }
 
+    /* SQL Output table styles */
+    .sandbox-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.73rem;
+      color: var(--text-1);
+    }
+    .sandbox-table th {
+      background: var(--bg-float);
+      color: var(--accent);
+      padding: 6px 8px;
+      border: 1px solid var(--border-hover);
+      text-align: left;
+      font-family: var(--font-mono);
+    }
+    .sandbox-table td {
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+    }
+    .sandbox-table tr:nth-child(even) {
+      background: rgba(255, 255, 255, 0.015);
+    }
+
     /* Theme transition blocker */
     .no-transition {
       transition: none !important;
@@ -1295,6 +1319,31 @@
           <div class="brand-text">
             <h1>DBMS Nexus</h1>
             <p>Cognitive Study Engine</p>
+          </div>
+        </div>
+
+        <!-- Pomodoro Focus Timer -->
+        <div class="quick-stats" style="margin-bottom: 14px; padding: 12px 15px;">
+          <div class="stats-title" style="margin-bottom: 8px;"><i class="fa-regular fa-clock"></i> Pomodoro Focus Timer</div>
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+            <div style="position: relative; width: 44px; height: 44px;">
+              <svg viewBox="0 0 44 44" style="transform: rotate(-90deg); width: 44px; height: 44px;">
+                <circle cx="22" cy="22" r="18" fill="none" stroke="var(--border)" stroke-width="3"></circle>
+                <circle id="pomoRing" cx="22" cy="22" r="18" fill="none" stroke="var(--accent)" stroke-width="3" stroke-dasharray="113" stroke-dashoffset="0" style="transition: stroke-dashoffset 1s linear;"></circle>
+              </svg>
+              <div id="pomoTime" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 0.65rem; font-family: var(--font-display); font-weight: 800; color: var(--accent);">25:00</div>
+            </div>
+            <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
+              <div style="display: flex; gap: 4px;">
+                <button class="sidebar-action-btn" id="pomoStartBtn" style="padding: 4px 6px; font-size: 0.6rem;"><i class="fa-solid fa-play"></i> Start</button>
+                <button class="sidebar-action-btn" id="pomoResetBtn" style="padding: 4px 6px; font-size: 0.6rem;"><i class="fa-solid fa-rotate-left"></i> Reset</button>
+              </div>
+              <div style="display: flex; gap: 3px; justify-content: space-between;">
+                <button class="sidebar-action-btn" onclick="setPomo(25)" style="padding: 2px; font-size: 0.55rem; background: transparent; border-color: transparent;">25m</button>
+                <button class="sidebar-action-btn" onclick="setPomo(5)" style="padding: 2px; font-size: 0.55rem; background: transparent; border-color: transparent;">5m</button>
+                <button class="sidebar-action-btn" onclick="setPomo(15)" style="padding: 2px; font-size: 0.55rem; background: transparent; border-color: transparent;">15m</button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -1403,6 +1452,7 @@
             <button class="sidebar-action-btn" id="openHeatmapBtn"><i class="fa-solid fa-calendar-days"></i> Heatmap</button>
             <button class="sidebar-action-btn" id="openExportBtn"><i class="fa-solid fa-cloud-arrow-up"></i> Backup</button>
           </div>
+          <button class="sidebar-action-btn" id="openPlaygroundBtn" style="margin-top: 4px; width: 100%; border-color: var(--accent); color: var(--accent); background: var(--accent-dim); font-size: 0.7rem; font-weight: 700;"><i class="fa-solid fa-terminal"></i> Interactive SQL Sandbox</button>
         </div>
 
       </div>
@@ -1425,6 +1475,11 @@
           <div class="tb-stat">
             <strong id="tbMastered">0</strong>
             <span class="tb-label">Mastered</span>
+          </div>
+          <div class="tb-divider"></div>
+          <div class="tb-stat">
+            <strong id="tbTimerDisplay">--:--</strong>
+            <span class="tb-label">Focus Session</span>
           </div>
           <div class="tb-divider"></div>
           <div class="tb-progress">
@@ -1528,6 +1583,75 @@
       </div>
       <div class="modal-body" id="quizBody">
         <!-- Renders quiz contents or score screen dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- SQL Playground Modal -->
+  <div class="modal-overlay" id="playgroundModal">
+    <div class="modal-box" style="max-width: 820px;">
+      <div class="modal-header">
+        <span class="modal-title"><i class="fa-solid fa-terminal"></i> Interactive SQL Query Sandbox</span>
+        <button class="modal-close" id="closePlaygroundBtn"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="modal-body" style="padding: 16px 20px;">
+        <p style="font-size: 0.8rem; color: var(--text-2); margin-bottom: 12px; font-family: var(--font-body)">
+          Write and run live SQL queries against our in-browser mock Relational Database! Explore relationships, filters, and joins dynamically.
+        </p>
+        <div style="display: grid; grid-template-columns: 260px 1fr; gap: 16px; min-height: 380px;">
+          <!-- Left schema list -->
+          <div style="background: var(--bg-float); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; font-size: 0.76rem; overflow-y: auto; max-height: 420px;">
+            <h4 style="font-family: var(--font-display); color: var(--text-1); margin-bottom: 8px;"><i class="fa-solid fa-database"></i> Mock Database Schema</h4>
+            
+            <div style="margin-bottom: 12px;">
+              <span style="font-weight: 700; color: var(--accent); font-family: var(--font-mono);">employees</span>
+              <ul style="list-style: none; margin-left: 10px; margin-top: 4px; padding-left: 0;">
+                <li><code>emp_id</code> <span style="color:var(--text-3);">(INT, PK)</span></li>
+                <li><code>name</code> <span style="color:var(--text-3);">(VARCHAR)</span></li>
+                <li><code>salary</code> <span style="color:var(--text-3);">(INT)</span></li>
+                <li><code>dept_id</code> <span style="color:var(--text-3);">(INT, FK)</span></li>
+              </ul>
+            </div>
+            
+            <div style="margin-bottom: 12px;">
+              <span style="font-weight: 700; color: var(--accent2); font-family: var(--font-mono);">departments</span>
+              <ul style="list-style: none; margin-left: 10px; margin-top: 4px; padding-left: 0;">
+                <li><code>dept_id</code> <span style="color:var(--text-3);">(INT, PK)</span></li>
+                <li><code>name</code> <span style="color:var(--text-3);">(VARCHAR)</span></li>
+                <li><code>manager</code> <span style="color:var(--text-3);">(VARCHAR)</span></li>
+              </ul>
+            </div>
+
+            <div style="border-top: 1px solid var(--border); padding-top: 8px;">
+              <span style="font-weight: 700; color: var(--text-2);">Quick Presets:</span>
+              <select id="sqlPresets" style="width: 100%; margin-top: 6px; padding: 6px; background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-xs); color: var(--text-1); font-size: 0.72rem; outline: none; cursor: pointer;">
+                <option value="select_all">Select all employees</option>
+                <option value="high_earners">High earners (salary > 80k)</option>
+                <option value="sort_name">Sort employees by name</option>
+                <option value="join_tables">Inner Join with Departments</option>
+                <option value="dept_manager">Find department managers</option>
+              </select>
+            </div>
+          </div>
+          
+          <!-- Right editor and output -->
+          <div style="display: flex; flex-direction: column; gap: 10px;">
+            <div style="position: relative;">
+              <textarea id="sqlQueryInput" style="width: 100%; height: 100px; background: #000; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 12px 14px; font-family: var(--font-mono); font-size: 0.8rem; color: #fde68a; outline: none; resize: none;" placeholder="SELECT * FROM employees WHERE salary > 70000;"></textarea>
+              <button class="action-btn primary" id="runSqlQueryBtn" style="position: absolute; right: 10px; bottom: 10px; padding: 6px 14px; font-size: 0.75rem;"><i class="fa-solid fa-play"></i> Run Query</button>
+            </div>
+            
+            <div style="flex: 1; background: var(--bg-surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; display: flex; flex-direction: column; max-height: 290px; overflow-y: auto;">
+              <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 6px; margin-bottom: 8px;">
+                <span style="font-size: 0.68rem; text-transform: uppercase; font-weight: 700; color: var(--text-3);"><i class="fa-solid fa-list"></i> Query Execution Output</span>
+                <span id="sqlExecutionMeta" style="font-size: 0.65rem; color: var(--accent); font-family: var(--font-mono);">Ready</span>
+              </div>
+              <div id="sqlOutputContent" style="flex: 1; overflow-x: auto; font-family: var(--font-body); font-size: 0.76rem;">
+                <p style="color: var(--text-3); font-style: italic;">Execute a query to display relational data records.</p>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -2010,6 +2134,22 @@ WHERE e.salary > d.avg_sal;</code></pre>
       "A database index is a map for queries. Without it, you search the universe row by row."
     ];
 
+    // Mock Database for SQL Playground
+    const mockDb = {
+      employees: [
+        { emp_id: 101, name: "Alice Smith", salary: 95000, dept_id: 1 },
+        { emp_id: 102, name: "Bob Jones", salary: 72000, dept_id: 2 },
+        { emp_id: 103, name: "Charlie Brown", salary: 110000, dept_id: 1 },
+        { emp_id: 104, name: "Diana Prince", salary: 85000, dept_id: 3 },
+        { emp_id: 105, name: "Evan Wright", salary: 60000, dept_id: 2 }
+      ],
+      departments: [
+        { dept_id: 1, name: "Engineering", manager: "Charlie Brown" },
+        { dept_id: 2, name: "Marketing", manager: "Bob Jones" },
+        { dept_id: 3, name: "Research", manager: "Diana Prince" }
+      ]
+    };
+
     // 3. Application State Management
     let state = {
       mastered: [],
@@ -2141,12 +2281,15 @@ WHERE e.salary > d.avg_sal;</code></pre>
     const heatmapModal = document.getElementById('heatmapModal');
     const exportModal = document.getElementById('exportModal');
     const quizModal = document.getElementById('quizModal');
+    const playgroundModal = document.getElementById('playgroundModal');
     const focusOverlay = document.getElementById('focus-overlay');
     
     const openHeatmapBtn = document.getElementById('openHeatmapBtn');
     const closeHeatmapBtn = document.getElementById('closeHeatmapBtn');
     const openExportBtn = document.getElementById('openExportBtn');
     const closeExportBtn = document.getElementById('closeExportBtn');
+    const openPlaygroundBtn = document.getElementById('openPlaygroundBtn');
+    const closePlaygroundBtn = document.getElementById('closePlaygroundBtn');
     const closeQuizBtn = document.getElementById('closeQuizBtn');
     const startQuizBtn = document.getElementById('startQuizBtn');
     const startFocusBtn = document.getElementById('startFocusBtn');
@@ -2158,6 +2301,13 @@ WHERE e.salary > d.avg_sal;</code></pre>
     const copyExportBtn = document.getElementById('copyExportBtn');
     const importText = document.getElementById('importText');
     const importSubmitBtn = document.getElementById('importSubmitBtn');
+
+    // SQL Playground inputs
+    const runSqlQueryBtn = document.getElementById('runSqlQueryBtn');
+    const sqlQueryInput = document.getElementById('sqlQueryInput');
+    const sqlOutputContent = document.getElementById('sqlOutputContent');
+    const sqlExecutionMeta = document.getElementById('sqlExecutionMeta');
+    const sqlPresets = document.getElementById('sqlPresets');
 
     // Speech synthesis helper
     let currentSynthesisUtterance = null;
@@ -2400,6 +2550,322 @@ WHERE e.salary > d.avg_sal;</code></pre>
     }
 
     // ============================================================
+    // POMODORO TIMER CORE CONTROLLER
+    // ============================================================
+    let pomoState = {
+      duration: 25 * 60, // Default 25 min focus
+      remaining: 25 * 60,
+      timerId: null,
+      active: false
+    };
+
+    function setPomo(minutes) {
+      pomoState.active = false;
+      clearInterval(pomoState.timerId);
+      pomoState.duration = minutes * 60;
+      pomoState.remaining = minutes * 60;
+      updatePomoUI();
+      document.getElementById('pomoStartBtn').innerHTML = '<i class="fa-solid fa-play"></i> Start';
+      showToast(`Timer set to ${minutes} minutes.`, 'info');
+    }
+
+    function startPomo() {
+      const startBtn = document.getElementById('pomoStartBtn');
+      if (pomoState.active) {
+        // Pause active timer
+        pomoState.active = false;
+        clearInterval(pomoState.timerId);
+        startBtn.innerHTML = '<i class="fa-solid fa-play"></i> Resume';
+        showToast("Focus session paused.", "info");
+      } else {
+        // Activate/resume timer
+        pomoState.active = true;
+        startBtn.innerHTML = '<i class="fa-solid fa-pause"></i> Pause';
+        showToast("Pomodoro timer active! Keep focused.", "success");
+        
+        pomoState.timerId = setInterval(() => {
+          if (pomoState.remaining > 0) {
+            pomoState.remaining--;
+            updatePomoUI();
+          } else {
+            // Timer complete
+            pomoState.active = false;
+            clearInterval(pomoState.timerId);
+            startBtn.innerHTML = '<i class="fa-solid fa-play"></i> Start';
+            
+            showToast("🍅 Focus session finished! Update logged. Take a break.", "success");
+            registerStudyActivity();
+            playPomoAudioBeep();
+            
+            // Re-set standard 25 minutes
+            pomoState.duration = 25 * 60;
+            pomoState.remaining = 25 * 60;
+            updatePomoUI();
+          }
+        }, 1000);
+      }
+    }
+
+    function resetPomo() {
+      pomoState.active = false;
+      clearInterval(pomoState.timerId);
+      pomoState.remaining = pomoState.duration;
+      updatePomoUI();
+      document.getElementById('pomoStartBtn').innerHTML = '<i class="fa-solid fa-play"></i> Start';
+      showToast("Focus timer reset.", "info");
+    }
+
+    function updatePomoUI() {
+      const m = Math.floor(pomoState.remaining / 60);
+      const s = pomoState.remaining % 60;
+      const formatted = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      
+      document.getElementById('pomoTime').innerText = formatted;
+      document.getElementById('tbTimerDisplay').innerText = formatted;
+
+      // 2 * PI * r = 2 * 3.14 * 18 ≈ 113
+      const ring = document.getElementById('pomoRing');
+      const circumference = 113;
+      const pct = pomoState.remaining / pomoState.duration;
+      const offset = circumference - (pct * circumference);
+      ring.style.strokeDashoffset = offset;
+    }
+
+    function playPomoAudioBeep() {
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        
+        const audioCtx = new AudioContextClass();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523.25, audioCtx.currentTime); // C5 note
+        gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+        
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.45); // Beep for 0.45 seconds
+      } catch (e) {
+        console.warn("Beeper blocked or unsupported by browser sandbox.", e);
+      }
+    }
+
+    // ============================================================
+    // MOCK SQL ENGINE FOR DYNAMIC PLAYGROUND
+    // ============================================================
+    function executeMockSql(query) {
+      query = query.trim().replace(/;$/, '');
+      if (!query) return { error: "Empty query string." };
+
+      const startTime = performance.now();
+      const cleanQuery = query.replace(/\s+/g, ' ');
+      
+      // Match general SELECT fields FROM table
+      const selectMatch = cleanQuery.match(/^select\s+(.+?)\s+from\s+(.+?)(?:\s+where\s+(.+?))?(?:\s+order\s+by\s+(.+?))?$/i);
+      
+      if (!selectMatch) {
+        return { error: "Syntax Error. Only standard 'SELECT columns FROM table [WHERE conditions] [ORDER BY column [ASC|DESC]]' is supported in the sandbox." };
+      }
+
+      let selectCols = selectMatch[1].trim();
+      let fromTable = selectMatch[2].trim().toLowerCase();
+      let whereClause = selectMatch[3] ? selectMatch[3].trim() : null;
+      let orderByClause = selectMatch[4] ? selectMatch[4].trim() : null;
+
+      // Match JOIN expressions
+      let isJoin = false;
+      let joinTable = null;
+      let joinOnLeft = null;
+      let joinOnRight = null;
+
+      const joinMatch = fromTable.match(/^(\w+)\s+(?:inner\s+)?join\s+(\w+)\s+on\s+([\w\.]+)\s*=\s*([\w\.]+)$/i);
+      if (joinMatch) {
+        isJoin = true;
+        fromTable = joinMatch[1].toLowerCase();
+        joinTable = joinMatch[2].toLowerCase();
+        joinOnLeft = joinMatch[3];
+        joinOnRight = joinMatch[4];
+      }
+
+      // Check table validity
+      if (!mockDb[fromTable]) {
+        return { error: `Table "${fromTable}" does not exist in schema database.` };
+      }
+      if (isJoin && !mockDb[joinTable]) {
+        return { error: `Table "${joinTable}" does not exist in schema database.` };
+      }
+
+      let dataset = JSON.parse(JSON.stringify(mockDb[fromTable]));
+
+      // Perform Join logic
+      if (isJoin) {
+        const rightDataset = JSON.parse(JSON.stringify(mockDb[joinTable]));
+        const joinedData = [];
+
+        const leftKey = joinOnLeft.split('.').pop();
+        const rightKey = joinOnRight.split('.').pop();
+
+        dataset.forEach(leftRow => {
+          rightDataset.forEach(rightRow => {
+            if (leftRow[leftKey] == rightRow[rightKey]) {
+              const merged = {};
+              // Populate names
+              for (let k in leftRow) {
+                merged[`${fromTable}.${k}`] = leftRow[k];
+                merged[k] = leftRow[k]; 
+              }
+              for (let k in rightRow) {
+                merged[`${joinTable}.${k}`] = rightRow[k];
+                merged[k] = rightRow[k];
+              }
+              joinedData.push(merged);
+            }
+          });
+        });
+        dataset = joinedData;
+      }
+
+      // Filter rows (WHERE logic)
+      if (whereClause) {
+        const filterMatch = whereClause.match(/^([\w\.]+)\s*(=|>|<|!=)\s*(.+)$/i);
+        if (!filterMatch) {
+          return { error: "Unsupported WHERE filter syntax. Use column (=, >, <, !=) value (e.g. salary > 80000)." };
+        }
+        
+        let col = filterMatch[1].trim();
+        let op = filterMatch[2].trim();
+        let valRaw = filterMatch[3].trim().replace(/^['"]|['"]$/g, ''); 
+
+        dataset = dataset.filter(row => {
+          let cellVal = row[col];
+          if (cellVal === undefined) {
+            cellVal = row[col.split('.').pop()];
+          }
+          if (cellVal === undefined) return false;
+
+          let compVal = valRaw;
+          if (!isNaN(cellVal) && !isNaN(valRaw)) {
+            cellVal = Number(cellVal);
+            compVal = Number(valRaw);
+          }
+
+          if (op === '=') return cellVal == compVal;
+          if (op === '!=') return cellVal != compVal;
+          if (op === '>') return cellVal > compVal;
+          if (op === '<') return cellVal < compVal;
+          return false;
+        });
+      }
+
+      // Sort rows (ORDER BY logic)
+      if (orderByClause) {
+        const orderMatch = orderByClause.match(/^([\w\.]+)(?:\s+(asc|desc))?$/i);
+        if (orderMatch) {
+          let col = orderMatch[1].trim();
+          let direction = orderMatch[2] ? orderMatch[2].toLowerCase() : 'asc';
+          
+          dataset.sort((a, b) => {
+            let valA = a[col] === undefined ? a[col.split('.').pop()] : a[col];
+            let valB = b[col] === undefined ? b[col.split('.').pop()] : b[col];
+            
+            if (valA === undefined || valB === undefined) return 0;
+            
+            if (!isNaN(valA) && !isNaN(valB)) {
+              return direction === 'desc' ? Number(valB) - Number(valA) : Number(valA) - Number(valB);
+            }
+            valA = String(valA).toLowerCase();
+            valB = String(valB).toLowerCase();
+            
+            if (valA < valB) return direction === 'desc' ? 1 : -1;
+            if (valA > valB) return direction === 'desc' ? -1 : 1;
+            return 0;
+          });
+        }
+      }
+
+      // Output selected columns
+      let columns = [];
+      if (selectCols === '*') {
+        if (dataset.length > 0) {
+          columns = Object.keys(dataset[0]).filter(k => !k.includes('.'));
+        } else {
+          columns = fromTable === 'employees' ? ['emp_id', 'name', 'salary', 'dept_id'] : ['dept_id', 'name', 'manager'];
+        }
+      } else {
+        columns = selectCols.split(',').map(c => c.trim());
+      }
+
+      const finalRows = dataset.map(row => {
+        const cleanRow = {};
+        columns.forEach(col => {
+          let val = row[col];
+          if (val === undefined) {
+            val = row[col.split('.').pop()];
+          }
+          cleanRow[col] = val !== undefined ? val : null;
+        });
+        return cleanRow;
+      });
+
+      const endTime = performance.now();
+      const executionTime = (endTime - startTime).toFixed(3);
+
+      return {
+        columns: columns,
+        rows: finalRows,
+        meta: {
+          count: finalRows.length,
+          time: executionTime
+        }
+      };
+    }
+
+    function runPlaygroundQuery() {
+      const code = sqlQueryInput.value.trim();
+      const result = executeMockSql(code);
+      
+      registerStudyActivity();
+
+      if (result.error) {
+        sqlExecutionMeta.innerText = "Execution failed";
+        sqlOutputContent.innerHTML = `<p style="color:var(--danger); font-family:var(--font-mono); line-height:1.6; font-size:0.72rem;"><i class="fa-solid fa-circle-exclamation"></i> ${result.error}</p>`;
+        showToast("Query failed. Check your syntax.", "error");
+        return;
+      }
+
+      sqlExecutionMeta.innerText = `Returned ${result.meta.count} rows in ${result.meta.time} ms`;
+
+      if (result.rows.length === 0) {
+        sqlOutputContent.innerHTML = `<p style="color:var(--text-3); font-style:italic;">Query returned successfully, but no rows matched your filters.</p>`;
+        return;
+      }
+
+      // Render output table
+      let html = `
+        <table class="sandbox-table">
+          <thead>
+            <tr>
+              ${result.columns.map(c => `<th>${c}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody>
+            ${result.rows.map(row => `
+              <tr>
+                ${result.columns.map(col => `<td>${row[col] !== null ? row[col] : 'NULL'}</td>`).join('')}
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+      sqlOutputContent.innerHTML = html;
+      showToast("Query completed successfully!", "success");
+    }
+
+    // ============================================================
     // TEXT-TO-SPEECH (TTS) CONTROLLER
     // ============================================================
     function stopSpeech() {
@@ -2420,7 +2886,6 @@ WHERE e.salary > d.avg_sal;</code></pre>
         return;
       }
 
-      // Gather card inner text
       const article = btn.closest('.qa-body-inner');
       const textToSpeak = article.innerText.replace("Listen", "").replace("Copy Content", "").trim();
       
@@ -2438,7 +2903,6 @@ WHERE e.salary > d.avg_sal;</code></pre>
         return;
       }
 
-      // Clean HTML formatting to prevent TTS errors
       const div = document.createElement("div");
       div.innerHTML = `Question: ${card.question}. Answer: ${card.answer}`;
       const text = div.innerText;
@@ -2514,7 +2978,6 @@ WHERE e.salary > d.avg_sal;</code></pre>
       
       container.appendChild(toast);
       
-      // Auto-slide exit
       setTimeout(() => {
         toast.classList.add('exit');
         toast.addEventListener('animationend', () => toast.remove());
@@ -2529,7 +2992,6 @@ WHERE e.salary > d.avg_sal;</code></pre>
       grid.innerHTML = '';
 
       const today = new Date();
-      // Render exactly 154 cells (22 columns x 7 rows = 22 weeks)
       const totalCells = 154;
       const datesToRender = [];
 
@@ -2541,8 +3003,6 @@ WHERE e.salary > d.avg_sal;</code></pre>
 
       datesToRender.forEach(date => {
         const dateStr = date.toISOString().split('T')[0];
-        
-        // Count activities logged
         const count = state.activityLog.filter(logDate => logDate === dateStr).length;
         
         let level = '';
@@ -2553,7 +3013,6 @@ WHERE e.salary > d.avg_sal;</code></pre>
         const cell = document.createElement('div');
         cell.className = `heat-cell ${level}`;
         
-        // Clean descriptive dates for native tooltips
         const formattedDate = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
         cell.title = `${count} study sessions on ${formattedDate}`;
         
@@ -2592,7 +3051,7 @@ WHERE e.salary > d.avg_sal;</code></pre>
         </div>
 
         <div class="quiz-question-box">
-          <div class="quiz-question-num">${q.num} — ${q.num === 'Q-01' ? 'Relational Algebra' : q.num === 'Q-02' || q.num === 'Q-05' ? 'Normal Form & Schedules' : 'Database Concurrency'}</div>
+          <div class="quiz-question-num">${q.num} — evaluation</div>
           <div class="quiz-question-text">${q.question}</div>
         </div>
 
@@ -2745,14 +3204,16 @@ WHERE e.salary > d.avg_sal;</code></pre>
     // Keyboard support for Focus Mode
     document.addEventListener('keydown', (e) => {
       if (!focusOverlay.classList.contains('active')) return;
-      if (e.key === 'ArrowRight' || e.key === ' ') {
+      if (e.key === ' ') {
         e.preventDefault();
         const revealBtn = document.querySelector('.focus-reveal-btn');
         if (revealBtn && revealBtn.style.display !== 'none') {
           revealFocusAnswer(revealBtn);
-        } else {
-          nextFocus();
         }
+      }
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        nextFocus();
       }
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
@@ -2813,7 +3274,7 @@ WHERE e.salary > d.avg_sal;</code></pre>
     });
 
     // ============================================================
-    // EVENT LISTENERS & FILTER INITS
+    // EVENT LISTENERS & INITS
     // ============================================================
     
     // Sidebar toggle collapse
@@ -2880,7 +3341,6 @@ WHERE e.salary > d.avg_sal;</code></pre>
     themeToggle.addEventListener('change', (e) => {
       const mode = e.target.checked ? 'dark' : 'light';
       
-      // Stop dynamic transitions during theme repaint to avoid visual flicker
       document.body.classList.add('no-transition');
       document.documentElement.setAttribute('data-theme', mode);
       
@@ -2910,6 +3370,33 @@ WHERE e.salary > d.avg_sal;</code></pre>
       stopSpeech();
     });
 
+    // SQL Playground Triggers
+    openPlaygroundBtn.addEventListener('click', () => playgroundModal.classList.add('active'));
+    closePlaygroundBtn.addEventListener('click', () => playgroundModal.classList.remove('active'));
+    runSqlQueryBtn.addEventListener('click', runPlaygroundQuery);
+
+    sqlPresets.addEventListener('change', (e) => {
+      const val = e.target.value;
+      let query = "SELECT * FROM employees;";
+      
+      if (val === 'high_earners') {
+        query = "SELECT name, salary FROM employees WHERE salary > 80000 ORDER BY salary DESC;";
+      } else if (val === 'sort_name') {
+        query = "SELECT name, dept_id FROM employees ORDER BY name ASC;";
+      } else if (val === 'join_tables') {
+        query = "SELECT employees.name, departments.name FROM employees INNER JOIN departments ON employees.dept_id = departments.dept_id;";
+      } else if (val === 'dept_manager') {
+        query = "SELECT name, manager FROM departments ORDER BY name ASC;";
+      }
+      
+      sqlQueryInput.value = query;
+      runPlaygroundQuery();
+    });
+
+    // Pomodoro Triggers
+    document.getElementById('pomoStartBtn').addEventListener('click', startPomo);
+    document.getElementById('pomoResetBtn').addEventListener('click', resetPomo);
+
     focusSpeakBtn.addEventListener('click', () => {
       if (isSpeaking) {
         stopSpeech();
@@ -2938,8 +3425,9 @@ WHERE e.salary > d.avg_sal;</code></pre>
       initLocalStorage();
       updateAnalyticsUI();
       updateBadges();
+      updatePomoUI();
       renderQACards();
-      showToast("DBMS Nexus Study Deck Loaded. Select a card to begin!", "success");
+      showToast("DBMS Nexus Loaded. Interactive Sandbox and Focus Timer ready!", "success");
     });
   </script>
 </body>
